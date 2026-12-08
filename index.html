@@ -156,10 +156,10 @@ function ui(){const r=rooms[cur];$('room').textContent=r.name;
  document.querySelectorAll('[data-d]').forEach(b=>b.disabled=!(r.ex[b.dataset.d]>=0));
  $('st1').textContent='Steps: '+steps;$('st2').textContent='Explored: '+seen.size+' / '+rooms.length}
 function move(d){if(dead)return;const n=rooms[cur].ex[d];
- if(n>=0&&n<rooms.length){say('You moved '+NAME[d]+'.','sys');cur=n;seen.add(n);steps++;if(rooms[cur].deadly){ui();die();return}look();if(rooms[cur].vault){ui();win()}}
+ if(n>=0&&n<rooms.length){say('You moved '+NAME[d]+'.','sys');cur=n;seen.add(n);steps++;if(rooms[cur].deadly){ui();die();return}look();ambient(rooms[cur].kind);if(rooms[cur].vault){ui();win()}}
  else{say('You can’t go '+NAME[d]+'!','bad');bump=12}ui()}
 function start(){rooms=generate();
- layout();cur=0;seen=new Set([0]);steps=0;dead=false;$('over').hidden=true;$('won').hidden=true;music(true);log.innerHTML='';disp={...pos[0]};
+ layout();cur=0;seen=new Set([0]);steps=0;dead=false;$('over').hidden=true;$('won').hidden=true;music(true);ambient(rooms[cur].kind);log.innerHTML='';disp={...pos[0]};
  say('A new dungeon awaits. Find the treasure vault, and avoid the deadly rooms.','sys');look();ui()}
 const sv=$('scene'),sx=sv.getContext('2d'),HUE=[30,260,200,160,10,35,220,280,25,45];
 function poly(a,f){sx.beginPath();a.forEach((p,i)=>i?sx.lineTo(p[0],p[1]):sx.moveTo(p[0],p[1]));sx.closePath();sx.fillStyle=f;sx.fill()}
@@ -231,7 +231,7 @@ function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)
  if(AC.state==='suspended')AC.resume();return AC}
 function tone(f,t,d,type,v,dest){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.03);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(dest||mg);o.start(t);o.stop(t+d+.05)}
-function music(on){clearInterval(musicTimer);if(!ac())return;
+function music(on){clearInterval(musicTimer);if(!ac())return;if(!on)ambient(null);
  if(mus){mus.gain.cancelScheduledValues(AC.currentTime);mus.gain.setTargetAtTime(0,AC.currentTime,.08)}
  if(!on)return;const G=mus=AC.createGain();G.connect(mg);
  let nt=AC.currentTime+.1,n=0;const sc=[220,261.63,293.66,329.63,392,440],bass=[110,110,87.31,98];
@@ -240,9 +240,25 @@ function music(on){clearInterval(musicTimer);if(!ac())return;
   if(Math.random()<.65)tone(pick(sc)*(Math.random()<.2?.5:1),nt,1.4,'triangle',.05,G);
   if(Math.random()<.08)tone(1500+Math.random()*900,nt+.1,.25,'sine',.02,G);
   nt+=.6;n++}},250)}
-function noise(t,d,type,f0,f1,v,q){const bf=AC.createBuffer(1,AC.sampleRate*d,AC.sampleRate),a=bf.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+function pad(f,t,d,type,v,dest){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+d*.4);g.gain.linearRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(dest||mg);o.start(t);o.stop(t+d+.05)}
+const rr=Math.random,AMB=[
+ (t,n,G)=>{if(n%16===0){pad(55,t,8.5,'sine',.07,G);pad(82.4,t,8.5,'sine',.05,G)}if(rr()<.08){const f=pick([196,147,165]);[0,.5,1,1.6].forEach((d,i)=>tone(f,t+d,1.6,'sine',.06/(i+1),G))}},
+ (t,n,G)=>{if(n%16===0)pad(130.8,t,8.5,'sine',.03,G);if(rr()<.45)tone(pick([523.25,587.33,659.25,783.99,880]),t,1.2,'triangle',.035,G);if(rr()<.04)noise(t,.5,'bandpass',200,120,.08,2,G)},
+ (t,n,G)=>{if(n%12===0)noise(t,5,'bandpass',500,900,.09,3,G);if(n%16===0)pad(65.4,t,8.5,'sine',.06,G);if(rr()<.1)noise(t,.06,'highpass',3000,4000,.15,1,G)},
+ (t,n,G)=>{if(rr()<.35){const f=1200+rr()*900;[0,.18,.36].forEach((d,i)=>tone(f*(1-.02*i),t+d,.3,'sine',.05/(i+1),G))}if(n%16===0)noise(t,7,'lowpass',300,150,.06,1,G)},
+ (t,n,G)=>{if(rr()<.2){const f=1800+rr()*1800;tone(f,t,.5,'square',.025,G);tone(f*1.5,t,.4,'triangle',.02,G)}if(rr()<.06)noise(t,.25,'bandpass',1500,500,.1,4,G);if(n%16===0)pad(98,t,8.5,'triangle',.04,G)},
+ (t,n,G)=>{if(rr()<.15)noise(t,.35,'highpass',2500,5000,.07,1,G);if(rr()<.1)tone(pick([392,440,523.25]),t,2,'sine',.035,G);if(n%16===0)pad(110,t,8.5,'sine',.03,G)},
+ (t,n,G)=>{if(rr()<.3)tone(900+rr()*700,t,.25,'sine',.045,G);if(rr()<.08)[0,.1,.2,.3].forEach(d=>noise(t+d,.06,'highpass',3500,5000,.08,1,G));if(n%16===0)noise(t,7,'lowpass',250,120,.06,1,G)},
+ (t,n,G)=>{if(n%12===0)[261.63,329.63,392,523.25].forEach((f,i)=>pad(f,t+i*.2,7,'sine',.035,G));if(rr()<.2)tone(1046.5+rr()*600,t,1.5,'sine',.02,G)},
+ (t,n,G)=>{if(n%12===0)noise(t,6,'bandpass',400,700,.07,2,G);if(rr()<.5)for(let i=0;i<4;i++)tone(4200,t+i*.07,.05,'sine',.012,G);if(rr()<.03){tone(330,t,.5,'sine',.07,G);tone(294,t+.7,.8,'sine',.07,G)}},
+ (t,n,G)=>{if(rr()<.5)tone(pick([1046.5,1318.5,1568,2093]),t,1.2,'sine',.03,G);if(rr()<.2)tone(2500+rr()*1500,t,.15,'triangle',.03,G);if(n%16===0)[196,261.63,329.63].forEach(f=>pad(f,t,8.5,'sine',.03,G))}];
+let ambT=null,amb=null;
+function ambient(k){clearInterval(ambT);if(!ac())return;if(amb){amb.gain.cancelScheduledValues(AC.currentTime);amb.gain.setTargetAtTime(0,AC.currentTime,.3)}
+ if(k==null)return;const G=amb=AC.createGain();G.gain.value=0;G.gain.setTargetAtTime(1,AC.currentTime,.4);G.connect(mg);
+ let nt=AC.currentTime+.1,n=0;const A=AMB[k];ambT=setInterval(()=>{while(nt<AC.currentTime+1){A(nt,n,G);nt+=.5;n++}},250)}
+function noise(t,d,type,f0,f1,v,q,dest){const bf=AC.createBuffer(1,AC.sampleRate*d,AC.sampleRate),a=bf.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
  const s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();s.buffer=bf;fl.type=type;fl.frequency.setValueAtTime(f0,t);fl.frequency.exponentialRampToValueAtTime(f1,t+d);fl.Q.value=q||1;
- g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(mg);s.start(t)}
+ g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(dest||mg);s.start(t)}
 function sweep(f0,f1,t,d,type,v){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);
  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(mg);o.start(t);o.stop(t+d+.05)}
 function sfxDie(i){if(!ac())return;music(false);const t=AC.currentTime;
